@@ -1,0 +1,13 @@
+# The raw trip files and the working data, which are large and are rebuilt by the programs
+data/
+
+# The results of a run
+outputs/
+
+# Python caches
+__pycache__/
+*.pyc
+
+# Operating system files
+Thumbs.db
+.DS_Store
