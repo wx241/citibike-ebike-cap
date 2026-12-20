@@ -5,7 +5,7 @@ systems, in 2024, 2025 and 2026, and the share of fast electric trips before and
 
 Reads the monthly trip files of April to September of each year from RAW (see README.md): Citi Bike in New York and in
 Jersey City, Capital Bikeshare in Washington, Bluebikes in Boston and Bay Wheels in San Francisco.
-Writes WORK/control-cities-routes.pkl, a store that holds for each system and year the routes with their change in the
+Writes WORK/control-cities-routes-*.pkl, a store that holds for each system and year the routes with their change in the
 gap, the shares of fast trips before and after and the count of trips behind them. A later run reuses the store and
 reads no raw file again. Writes OUT/control-cities.csv and prints the results.
 
@@ -19,12 +19,12 @@ least MIN_TRIPS electric and MIN_TRIPS classic trips in each period. For each ro
 time of electric trips - mean log time of classic trips) after, minus the same before. The change for a distance band is
 the mean over its routes, weighted by the harmonic mean of the four trip counts, and reported as 100 * (exp(change) - 1)
 percent. The coordinates of a station are the mean start position of the classic trips from it (a classic bicycle is
-docked at the station); the distance of a route is the great-circle distance between its stations. The change of 2025
+docked at the station); the distance of a route is its street distance between its stations (network.py). The change of 2025
 less the change of 2024 is the change net of the year before the cap. 95 percent intervals come from B bootstrap samples
 of routes, drawn independently by system and year. Stations are identified by their identifiers.
 
-The program also reports the share of electric trips of 2 km or more faster than 20 km/h in a straight line, before and
-after.
+The program also reports the share of electric trips of 2 km or more faster than FAST_KMH (config.py) along the streets,
+before and after.
 """
 import shutil
 import sys
@@ -35,7 +35,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from config import OUT, RAW, WORK
+import repeats
+from config import FAST_KMH, OUT, RAW, WORK
+import network
 
 SYSTEMS = {  # name: (folder, file pattern for month YYYYMM)
     "New York": (RAW / "citibike", "{ym}-citibike-tripdata*"),
@@ -46,12 +48,12 @@ SYSTEMS = {  # name: (folder, file pattern for month YYYYMM)
 }
 DAYS = {2024: "2024-06-21", 2025: "2025-06-20", 2026: "2026-06-19"}
 MONTHS = ["04", "05", "06", "07", "08", "09"]
-COLS = ["rideable_type", "started_at", "ended_at", "start_station_id", "end_station_id", "start_station_name",
+COLS = ["ride_id", "rideable_type", "started_at", "ended_at", "start_station_id", "end_station_id", "start_station_name",
         "end_station_name", "start_lat", "start_lng", "member_casual"]
 BANDS = [(0.5, 1.5, "0.5 to 1.5 km"), (1.5, 3, "1.5 to 3 km"), (3, 8, "3 to 8 km")]
 MIN_TRIPS = 3
 B = 500
-STORE = WORK / "control-cities-routes.pkl"
+STORE = network.store("control-cities-routes")
 
 
 def csv_parts(path):
@@ -71,7 +73,19 @@ def read(part):
 
 
 def month(system, ym):
-    """Yield the trips of one system and month, in one or more parts. Citi Bike publishes New York's months before 2024
+    """Yield the trips of one system and month, in one or more parts, less those that the file of the month before
+    also holds (repeats.py)."""
+    seen = repeats.held(system, ym, _month)
+    nxt = repeats.start(ym) + pd.offsets.MonthBegin(1)
+    ids = set()
+    for d in _month(system, ym):
+        ids |= set(d.ride_id[d.ended_at >= nxt])
+        yield d[~d.ride_id.isin(seen)] if seen else d
+    repeats.record(system, ym, ids)
+
+
+def _month(system, ym):
+    """Yield the trips of one system and month, in one or more parts, as they are in the files. Citi Bike publishes New York's months before 2024
     only as monthly zips inside a yearly archive; such a monthly zip is copied to a temporary folder and read there."""
     folder, pat = SYSTEMS[system]
     files = sorted(folder.glob(pat.format(ym=ym)))
@@ -98,8 +112,8 @@ def month(system, ym):
 
 
 def aggregate(system, year, day):
-    """Trips by route, period and type of bicycle, station coordinates, and the electric trips for the fast shares, for
-    one system and year around the given day."""
+    """Trips by route, period and type of bicycle, station coordinates, and the trips of both types for the fast shares
+    and the checks of the network, for one system and year around the given day."""
     day = pd.Timestamp(day)
     routes, coords, fast = [], [], []
     for m in MONTHS:
@@ -111,28 +125,27 @@ def aggregate(system, year, day):
             d = d.assign(mins=mins)[mins.between(1, 90)]
             c = d[d.rideable_type == "classic_bike"]
             coords.append(c.groupby("start_station_id").agg(lat=("start_lat", "sum"), lng=("start_lng", "sum"),
-                                                            n=("start_lat", "size")))
+                                                            n=("start_lat", "count")))
             k = (d.started_at - day).dt.days // 7
             d = d.assign(k=k)[(k >= -10) & (k <= 10) & (k != 0)]
             d = d.assign(post=d.k > 0, ebike=d.rideable_type == "electric_bike", lt=np.log(d.mins))
             routes.append(d.groupby(["start_station_id", "end_station_id", "post", "ebike"]).agg(
                 n=("lt", "size"), sum_lt=("lt", "sum")))
-            fast.append(d[d.ebike][["start_station_id", "end_station_id", "post", "mins"]])
+            fast.append(d[["start_station_id", "end_station_id", "post", "ebike", "mins"]])
     r = pd.concat(routes).groupby(level=[0, 1, 2, 3]).sum()
     xy = pd.concat(coords).groupby(level=0).sum()
     xy = pd.DataFrame({"lat": xy.lat / xy.n, "lng": xy.lng / xy.n})
     return r, xy, pd.concat(fast)
 
 
-def km_between(xy, s0, s1):
-    p = np.pi / 180
+def km_between(system, xy, s0, s1):
+    """Distances in km on the street network (network.py) between stations given by identifier."""
     la0, lo0 = xy.lat.reindex(s0).to_numpy(), xy.lng.reindex(s0).to_numpy()
     la1, lo1 = xy.lat.reindex(s1).to_numpy(), xy.lng.reindex(s1).to_numpy()
-    a = np.sin((la1 - la0) * p / 2) ** 2 + np.cos(la0 * p) * np.cos(la1 * p) * np.sin((lo1 - lo0) * p / 2) ** 2
-    return 2 * 6371 * np.arcsin(np.sqrt(a))
+    return network.km(system, la0, lo0, la1, lo1)
 
 
-def route_changes(r, xy):
+def route_changes(system, r, xy):
     """Per route: the change in the gap of mean log trip times, its weight and its distance."""
     w = r.unstack(["post", "ebike"])
     n, s = w["n"], w["sum_lt"]
@@ -142,17 +155,27 @@ def route_changes(r, xy):
     change = (mean[(True, True)] - mean[(True, False)]) - (mean[(False, True)] - mean[(False, False)])
     weight = 4 / (1 / n).sum(axis=1)
     out = pd.DataFrame({"change": change, "weight": weight}).reset_index()
-    out["km"] = km_between(xy, out.start_station_id, out.end_station_id)
+    out["km"] = km_between(system, xy, out.start_station_id, out.end_station_id)
     return out.dropna()
 
 
-def fast_share(f, xy):
-    """The percentage of electric trips of 2 km or more faster than 20 km/h in a straight line, before and after, and
-    the number of such trips of 2 km or more."""
-    f = f.assign(km=km_between(xy, f.start_station_id, f.end_station_id))
+def fast_share(system, f, xy):
+    """The percentage of electric trips of 2 km or more faster than FAST_KMH along the streets, before and after, and
+    the number of such electric trips. Two checks of the street network ride along in the same dict: the percentage of
+    classic trips of 2 km or more faster than FAST_KMH, which should be near zero, since a classic bicycle can rarely
+    average that speed, and the quantiles over trips of the ratio of street to straight-line distance."""
+    f = f.assign(km=km_between(system, xy, f.start_station_id, f.end_station_id))
+    la0, lo0 = xy.lat.reindex(f.start_station_id).to_numpy(), xy.lng.reindex(f.start_station_id).to_numpy()
+    la1, lo1 = xy.lat.reindex(f.end_station_id).to_numpy(), xy.lng.reindex(f.end_station_id).to_numpy()
+    ratio = (f.km / (network._metres(la0, lo0, la1, lo1) / 1000))[f.km >= 0.5]
     f = f[f.km >= 2]
     kmh = f.km / (f.mins / 60)
-    return {p: 100 * (kmh[f.post == p] > 20).mean() for p in (False, True)}, len(f)
+    e = f.ebike.to_numpy()
+    share = {p: 100 * (kmh[e & (f.post == p).to_numpy()] > FAST_KMH).mean() for p in (False, True)}
+    share["classic"] = 100 * (kmh[~e] > FAST_KMH).mean()
+    share["ratio"] = ratio.quantile([0.5, 0.9, 0.99]).to_numpy()
+    share["ratio_over_2"] = 100 * (ratio > 2).mean()
+    return share, int(e.sum())
 
 
 def build(store, systems, days):
@@ -162,8 +185,8 @@ def build(store, systems, days):
         for year, day in days.items():
             if (system, year) not in keep:
                 r, xy, f = aggregate(system, year, day)
-                share, nfast = fast_share(f, xy)
-                keep[(system, year)] = (route_changes(r, xy), share, nfast)
+                share, nfast = fast_share(system, f, xy)
+                keep[(system, year)] = (route_changes(system, r, xy), share, nfast)
                 store.parent.mkdir(parents=True, exist_ok=True)
                 pd.to_pickle(keep, store)
             print(f"  {system} {year}: {len(keep[(system, year)][0]):,} routes", flush=True)
@@ -188,15 +211,24 @@ def main():
                              "gap_change_pct": 100 * np.expm1(est),
                              "lo": 100 * np.expm1(np.nanpercentile(bs, 2.5)),
                              "hi": 100 * np.expm1(np.nanpercentile(bs, 97.5)),
-                             "fast_before_pct": share[False], "fast_after_pct": share[True], "fast_trips": nfast})
+                             "fast_before_pct": share[False], "fast_after_pct": share[True], "electric_trips_2km": nfast})
     R = pd.DataFrame(rows)
     R.round(3).to_csv(OUT / "control-cities.csv", index=False)
     pd.set_option("display.width", 220)
     pd.set_option("display.max_columns", 20)
     print("\nchange at 20 June in the gap between electric and classic trip times on the same routes, members, weeks -10..-1"
           " against 1..10, percent of the electric trip time (95 percent interval from bootstrap samples of routes), and "
-          "the percentage of electric trips of 2 km or more faster than 20 km/h before and after:")
+          f"the percentage of electric trips of 2 km or more faster than {FAST_KMH:g} km/h before and after:")
     print(R.round(2).to_string(index=False))
+    print("\ncheck of the street network, members' trips of weeks -10..-1 and 1..10: the ratio of street to straight-line distance "
+          "over trips of 0.5 km or more (median, 90th and 99th percentiles, percent over 2), and the percentage of "
+          f"classic trips of 2 km or more faster than {FAST_KMH:g} km/h, which should be near zero")
+    for system in SYSTEMS:
+        for year in DAYS:
+            share = keep[(system, year)][1]
+            q = share["ratio"]
+            print(f"  {system} {year}: ratio {q[0]:.2f}, {q[1]:.2f}, {q[2]:.2f}, over 2 {share['ratio_over_2']:.2f}%; "
+                  f"classic fast {share['classic']:.2f}%")
 
     est = R.set_index(["system", "year", "band"]).gap_change_pct
     out = []

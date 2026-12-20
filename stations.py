@@ -11,6 +11,7 @@ lies outside a box around New York City is dropped; the records hold a few test 
 """
 import pandas as pd
 
+import repeats
 from config import OUT, WORK
 
 SRC = WORK / "trips-all"
@@ -20,7 +21,7 @@ LAT, LON = (40.47, 40.93), (-74.27, -73.68)   # a box around New York City
 def main():
     parts = []
     for f in sorted(SRC.glob("*.pkl")):
-        d = pd.read_pickle(f)
+        d = repeats.drop_extract(pd.read_pickle(f), f)
         c = d[~d.ebike]
         g = c.groupby(c.s0.astype(str), observed=True)[["la0", "lo0"]].median()
         g["n"] = c.groupby(c.s0.astype(str), observed=True).size()

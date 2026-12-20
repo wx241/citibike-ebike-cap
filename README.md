@@ -1,36 +1,52 @@
-# Code for "Will Slower Shared Electric Bicycles Cost Riders Time or Trips? Evidence from New York City"
+# Code for "Time, Trips and Safety under a Motor-Assist Speed Cap on Shared Electric Bicycles in New York City"
 
-This repository holds the code that computes every number of the paper "Will Slower Shared Electric Bicycles Cost
-Riders Time or Trips? Evidence from New York City" and of its supplemental information. On 20 June 2025 New York City
-lowered the speed at which the motor of Citi Bike's electric bicycles stops assisting the rider, from 29 to 24 km/h
+This repository holds the code that computes every number of the paper "Time, Trips and Safety under a Motor-Assist
+Speed Cap on Shared Electric Bicycles in New York City" and of its supplemental information. On 20 June 2025 New York
+City lowered the speed up to which the motor of Citi Bike's electric bicycles assists the rider, from 29 to 24 km/h
 (18 to 15 mph). The paper compares the gap between electric and classic trip times on the same routes in New York with
 four other bike-share systems of the same operator, in the ten weeks before and after the change and against the same
-weeks of 2024. It then converts the effect into rider-hours a year and measures whether riders kept using electric
-bicycles.
+weeks of 2024. It then extends the effect to rider-hours a year, sets that time against the deaths and injuries that
+the cap would need to prevent, and measures whether riders kept using electric bicycles.
 
-The code reads only the public trip records of the five systems. It needs no other data.
+The code reads the public trip records of the five systems and the street network of OpenStreetMap. The values of
+time and of safety, the city's count of deaths and injuries, and the exponents of the power model come from published
+sources, which the paper cites, and are written into `safety.py`.
 
 ## Requirements
 
-The programs were run with Python 3.14.7 and the packages in `requirements.txt` (numpy, pandas, scipy, matplotlib and
-pyarrow). Install them with
+The programs were run with Python 3.14.7 and the packages in `requirements.txt` (numpy, pandas, scipy, matplotlib,
+pyarrow and pyshp). Install them with
 
     pip install -r requirements.txt
 
-A full run reads about 30 GB of zipped trip files, writes about 5.5 GB of working data and needs about 8 GB of
-memory.
+A full run reads about 30 GB of zipped trip files and 3.8 GB of map extracts, writes about 6 GB of working data and
+needs about 8 GB of memory.
 
 ## Settings
 
-`config.py` sets three folders. Each can be changed by an environment variable.
+`config.py` sets five folders. Each can be changed by an environment variable.
 
 | Setting | Environment variable | Default | Contents |
 |---|---|---|---|
 | `RAW` | `FINDINGS_RAW` | `data/raw` | the raw trip files, as downloaded |
+| `OSM` | `FINDINGS_OSM` | `data/osm` | the OpenStreetMap extracts, as downloaded |
 | `WORK` | `FINDINGS_WORK` | `data/work` | the working data that the programs build |
+| `CRASH` | `FINDINGS_CRASH` | `data/crash` | the police crash records, for one check only |
 | `OUT` | `FINDINGS_OUT` | `outputs` | every result |
 
 The folders `data` and `outputs` are not part of the repository.
+
+Three further environment variables serve checks only. `FINDINGS_ONEWAY=1` rides each one-way road in its legal
+direction only. `FINDINGS_DISTANCE=straight` replaces the street distance by the straight-line distance between
+stations, as in the first version of the paper. `FINDINGS_BLOCK` sets the weeks in a block of the bootstrap of
+`switching.py`, 2 by default. A check should write to its own `FINDINGS_OUT`. `config.py` also sets `FAST_KMH`, the
+speed above which an electric trip counts as fast, at 24 km/h, and `STORES`, a name that the stores carry. The operators
+do not cut their monthly files in one way. The files of Jersey City, Washington, Boston and San Francisco hold the
+trips that start in their month up to May 2024, and those that end in it from June 2024. New York's files hold the
+trips that end in their month, except those of April 2026, which hold the trips that start in it, as the other
+systems' files of that month do. A trip that crosses midnight at a boundary therefore sits in two files at the end of
+May 2024 in the four systems and at the end of April 2026 in all five, and in no file at the end of March 2026.
+`repeats.py` counts a trip held by two files once; a trip held by none cannot be recovered.
 
 ## The trip records
 
@@ -82,35 +98,76 @@ These months are needed:
 
 New York's months of November and December 2023 come from the yearly archive of 2023.
 
+## The street network
+
+The distance of a route is its shortest path on the street network of OpenStreetMap (`network.py`). The network comes
+from the free shapefiles that Geofabrik publishes at https://download.geofabrik.de/. The paper uses the extracts of 18
+December 2026. Place these seven files, with their names as on the server, in `OSM`:
+
+    district-of-columbia-latest-free.shp.zip
+    maryland-latest-free.shp.zip
+    massachusetts-latest-free.shp.zip
+    new-jersey-latest-free.shp.zip
+    new-york-latest-free.shp.zip
+    norcal-latest-free.shp.zip
+    virginia-latest-free.shp.zip
+
+Geofabrik replaces the files each day, and it keeps no dated copies of these free extracts, so a later download gives
+slightly different distances. `osm-SHA256SUMS` lists the SHA-256 sums of the files that the paper used, so a copy can
+be checked against them. The map data are copyright OpenStreetMap contributors and are published under the Open
+Database License.
+
+The programs that keep stores of routes in `WORK` name each store by a tag of the network's settings and of the name,
+size and time of each extract. A change of extracts or settings therefore builds new stores and never reuses old ones.
+The shortest paths are cached in `WORK` as well.
+
 ## Running the programs
 
 `run_all.sh` runs every program in order and writes the printed results of each into `OUT`:
 
     sh run_all.sh
 
-The programs can also be run one at a time, in this order. The times are those of one run on a desktop computer, with the
-raw files on a network drive. The whole run took 43 minutes, and a second run, with the working data in place, took 9
-minutes.
+The programs can also be run one at a time, in this order. The times are those of one run on a desktop computer, with
+the raw files on a network drive. A first run, which builds the networks and the stores, takes about 90 minutes. A
+second run, with the working data in place, takes about 25 minutes.
 
-| Step | Program | What it does | Time |
-|---|---|---|---|
-| 1 | `extract.py` | extracts members' weekday trips in New York, March to September of 2024 and 2025, into `WORK/trips` | 4 minutes |
-| 2 | `extract_all.py` | extracts all trips in New York, November 2023 to September 2026, into `WORK/trips-all` | 9 minutes |
-| 3 | `control_cities.py` | builds the routes of the five systems in 2024 to 2026 and the shares of fast trips | 8 minutes |
-| 4 | `placebo_years.py` | builds the routes of 2021 to 2023 | 5 minutes |
-| 5 | `tenweek_variants.py` | the variants of the design: the earlier window, electric and classic trips apart, casual riders | 9 minutes |
-| 6 | `tenweek_design.py` | the effect of the lower speed, its bootstrap intervals and its checks | 6 seconds |
-| 7 | `stations.py` | the coordinates of New York's stations from the trip records | 20 seconds |
-| 8 | `hours.py` | the added rider-hours from July 2025 to June 2026 | 1 minute |
-| 9 | `switching.py` | the trips that moved from electric to classic bicycles | 3 minutes |
-| 10 | `shock_interval.py` | the placebos, the intervals with system-year shocks and the rank tests | 10 seconds |
-| 11 | `usage.py` | electric trips per weekday and the electric share | 1 minute |
-| 12 | `feasibility.py` | Figure 1, and the slowing of the fastest and the median electric trips on busy routes | 1 minute |
-| 13 | `speeds.py` | the monthly share of fast trips | 3 minutes |
+| Step | Program | What it does |
+|---|---|---|
+| 1 | `extract.py` | extracts members' weekday trips in New York, March to September of 2024 and 2025, into `WORK/trips` |
+| 2 | `extract_all.py` | extracts all trips in New York, November 2023 to September 2026, into `WORK/trips-all` |
+| 3 | `control_cities.py` | builds the routes of the five systems in 2024 to 2026, the shares of fast trips and the checks of the network |
+| 4 | `placebo_years.py` | builds the routes of 2021 to 2023 |
+| 5 | `tenweek_variants.py` | the variants of the design: the earlier window, electric and classic trips apart, casual riders |
+| 6 | `tenweek_design.py` | the effect of the cap, its bootstrap intervals and its checks |
+| 7 | `stations.py` | the coordinates of New York's stations from the trip records |
+| 8 | `hours.py` | the added rider-hours from July 2025 to June 2026 |
+| 9 | `switching.py` | the trips that moved from electric to classic bicycles |
+| 10 | `shock_interval.py` | the placebos, the intervals with system-year shocks and the ranks |
+| 11 | `exposure.py` | the monthly count of electric trips, for the baseline of harm |
+| 12 | `safety.py` | the cost of the added time, the break-even deaths and injuries, the predictions, and the figure |
+| 13 | `usage.py` | electric trips per weekday and the electric share |
+| 14 | `feasibility.py` | the share of fast trips on weekdays, and the slowing of the fastest and the median electric trips on busy routes |
+| 15 | `speeds.py` | the monthly share of fast trips, and the shares at other thresholds |
+| 16 | `weekly.py` | the weekly gap and the weekly share of fast trips, and their figures |
 
-Steps 3, 4 and 5 read the raw files once and keep what they need in a store in `WORK`. A later run reuses the store and
-takes less than a minute. Steps 1 and 2 skip every month that is already extracted. Each program reads only the outputs of
+Steps 3, 4, 5 and 16 read the raw files once and keep what they need in a store in `WORK`. Steps 1 and 2 skip every
+month that is already extracted. Step 11 reads raw files on every run. Each program reads only the outputs of
 the steps before it.
+
+## The check against the police crash records
+
+The supplement sets the comparison with safety beside the crashes that the police recorded. Two programs make that
+check, and `run_all.sh` does not run them. `crash_build.py` builds monthly counts of crashes and injuries involving
+electric and pedal bicycles from the three tables of the NYPD Motor Vehicle Collisions on NYC Open Data (Crashes,
+h9gi-nx95; Vehicles, bm4k-52h4; Person, f55k-p6yu), and from the borough boundaries (gthc-hcne). The paper used the
+rows from 1 January 2023, downloaded on 7 October 2026 through the Socrata API as CSV pages of 50,000 rows, placed in
+`CRASH/raw` as `crashes_part000.csv`, `vehicles_part000.csv`, `persons_part000.csv` and so on, with the boundaries as
+`boro_gthc-hcne.geojson`. `crash_check.py` then fits the steps at the cap and at the citywide rule:
+
+    python crash_build.py
+    python crash_check.py > outputs/crash-check-results.txt
+
+The police amend their records, so a later download gives slightly different counts.
 
 The bootstrap and every other random draw use fixed seeds, so a run gives the same numbers every time.
 
@@ -118,27 +175,32 @@ The bootstrap and every other random draw use fixed seeds, so a run gives the sa
 
 | Number in the paper or the supplement | File in `OUT` | Where in the file |
 |---|---|---|
-| The effect, 2.4, 3.1 and 4.1 percent, and its bootstrap intervals (Table 2) | `tenweek-results.txt` | rows "the effect" |
-| New York's change net of 2024 and the simple mean of the controls, with intervals (Table 1) | `tenweek-results.txt` | rows "New York net of 2024" and "mean of the four controls" |
-| Each control's change net of 2024, with intervals (Table 1) | `control-cities-results.txt` | second table |
-| The shares of fast trips before and after (Table 1, and the rank test) | `control-cities-results.txt` | columns `fast_before_pct` and `fast_after_pct` of 2025 |
-| The weights of the controls (supplement) | `tenweek-results.txt` | the checks, row "net of the controls weighted by precision" |
-| The controls weighted equally, the mean of 2024 and 2026 as the base year, New York 2026 less 2024, and each control left out (supplement) | `tenweek-results.txt` | the checks |
-| The window ending on 5 June, electric and classic trips apart, and casual riders (supplement) | `tenweek-variants-results.txt` | rows "New York net of 2024 and of the controls" |
-| The placebos (Table S1) | `shock-interval-results.txt` | first table |
-| The intervals with system-year shocks (Table 2), the shock standard deviations and the placebo counts | `shock-interval-results.txt` | second table |
-| The intervals with 4 degrees of freedom (supplement) | `shock-interval-results.txt` | line "the same interval with 4 degrees of freedom" |
-| The interval of the hours, with shocks that move together and with independent shocks | `shock-interval-results.txt` | line "hours" |
-| The check of the hours interval on the scale of hours | `shock-interval-results.txt` | line "check" |
-| The two rank tests | `shock-interval-results.txt` | lines "rank test" |
-| The rider-hours by band and in all, about 181,000 (Table 2) | `hours-results.txt` | lines by band and "total" |
-| The seconds per member trip, the counts of trips, and the totals with casual riders at no effect and at the full effect (supplement) | `hours-results.txt` | last lines |
-| Electric trips per weekday and the electric share, for all trips and by distance | `usage-results.txt` | "all trips" and the bands |
-| The trips moved to classic bicycles, ten weeks on weekdays and six weeks on all days, against 2024 and 2026 | `switching-results.txt` | lines "all bands, percent of members' trips in the year" |
-| Figure 1, the share of fast trips on weekdays before and after, the 90th percentiles of speed, and the slowing of the fastest and the median electric trips on busy routes (supplement) | `feasibility.pdf`, `feasibility-results.txt` | years 2025 and 2024 |
-| The monthly shares of fast trips (supplement) | `speeds-results.txt` | column `electric_fast20_pct` |
+| The effect and its bootstrap intervals | `tenweek-results.txt` | rows "the effect" |
+| New York's change net of 2024 and the simple mean of the controls | `tenweek-results.txt` | rows "New York net of 2024" and "mean of the four controls" |
+| Each control's change net of 2024, in logarithms as in the placebos | `tenweek-results.txt` and `shock-interval-results.txt` | the table by system, and the first table |
+| The shares of fast trips before and after, by system | `control-cities-results.txt` | columns `fast_before_pct` and `fast_after_pct` |
+| The checks of the street network | `control-cities-results.txt` | last lines |
+| The weights of the controls, and the checks of the effect | `tenweek-results.txt` | the checks |
+| The window ending on 5 June, electric and classic trips apart, and casual riders | `tenweek-variants-results.txt` | rows "New York net of 2024 and of the controls" |
+| The placebos, the two models of the shocks and their intervals | `shock-interval-results.txt` | first and second tables, and the lines of the model of levels |
+| The interval of the hours | `shock-interval-results.txt`, `hours-interval.csv` | lines "hours" and "the interval of the hours reported" |
+| The two ranks | `shock-interval-results.txt` | lines "rank" |
+| The rider-hours by band and in all, the counts of trips, and the hours before the citywide rule | `hours-results.txt` | lines by band, "total" and the last lines |
+| Electric trips per weekday and the electric share | `usage-results.txt` | "all trips" and the bands |
+| The trips moved to classic bicycles | `switching-results.txt` | lines "all bands, percent of members' trips in the year" |
+| The slowing of the fastest and the median electric trips on busy routes, and the 90th percentiles of speed | `feasibility-results.txt` | years 2025 and 2024 |
+| The monthly shares of fast trips, and the shares at 20, 22, 24 and 25 km/h | `speeds-results.txt` | the monthly table and the last lines |
+| The cost of the added time, the break-even, the baseline of harm and the predictions | `safety-results.txt`, `safety.csv` | every line |
+| The figure of the comparison with safety | `safety.pdf`, `safety.jpg` | |
+| The weekly figures | `weekly-gap.pdf`, `weekly-fast.pdf` and their `.jpg` | |
+| The weekly gap and the weekly share of fast trips, by system | `weekly-results.txt` | every line |
+| The placebo years, and the shares of fast trips of 2021 to 2023 | `placebo-years.csv` | one row a system-year |
+| The monthly count of electric trips | `exposure-results.txt` | every line |
+| The steps in the police records at the cap and at the citywide rule | `crash-check-results.txt` | every line |
+| The check with one-way streets ridden in their legal direction | the files of a run with `FINDINGS_ONEWAY=1` | as in the main run |
+| The effect with straight-line distances | `tenweek-effects.csv`, from a run of `control_cities.py`, `placebo_years.py` and `tenweek_design.py` with `FINDINGS_DISTANCE=straight`; it gives 2.41, 3.11 and 4.15 percent, as the first version did | |
 
 ## License
 
 The code is released under the MIT License (see `LICENSE`). The trip records belong to their operators and are
-published under each operator's data license.
+published under each operator's data license. The map data are published under the Open Database License.

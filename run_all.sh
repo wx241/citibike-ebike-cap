@@ -4,9 +4,10 @@
 #     sh run_all.sh
 #
 # The locations of the raw trip files, the working data and the results are set in config.py or by the environment
-# variables FINDINGS_RAW, FINDINGS_WORK and FINDINGS_OUT. The Python interpreter is "python" unless PYTHON is set.
-# The extraction steps and the first three analysis programs skip every month or system-year whose working data
-# already exist, so a second run reads no raw file.
+# variables FINDINGS_RAW, FINDINGS_WORK, FINDINGS_OSM, FINDINGS_CRASH and FINDINGS_OUT. The Python interpreter is "python" unless PYTHON is set.
+# The extraction steps and the programs that keep stores of routes skip every month or system-year whose working data
+# already exist. exposure.py reads raw files on every run. The check against the police crash records
+# (crash_build.py and crash_check.py) is not run here; see README.md.
 set -e
 cd "$(dirname "$0")"
 PY=${PYTHON:-python}
@@ -33,7 +34,10 @@ run stations.py stations-results.txt
 run hours.py hours-results.txt
 run switching.py switching-results.txt
 run shock_interval.py shock-interval-results.txt
+run exposure.py exposure-results.txt
+run safety.py safety-results.txt
 run usage.py usage-results.txt
 run feasibility.py feasibility-results.txt
 run speeds.py speeds-results.txt
+run weekly.py weekly-results.txt
 echo "$(date +%H:%M:%S) done"

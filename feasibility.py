@@ -1,4 +1,4 @@
-"""Draw Figure 1, the daily share of fast electric trips and the 90th percentile of straight-line speed of members'
+"""Draw Figure 1, the daily share of fast electric trips and the 90th percentile of street speed of members'
 weekday trips in New York, March to September of 2024 and 2025, and the slowing of the fastest and the median electric
 trips on busy routes.
 
@@ -7,11 +7,10 @@ trips on busy routes.
 Reads WORK/trips/YYYYMM.pkl (extract.py), March to September of 2024 and 2025.
 Writes OUT/feasibility.pdf and OUT/feasibility.png (Figure 1) and prints the shares and speeds before and after.
 
-The straight-line speed of a trip is the great-circle distance between its stations divided by its time, a lower bound
-on its riding speed. A station's position is the median start position of the classic bicycle trips from it (a classic
+The speed of a trip is the street distance between its stations (network.py) divided by its time, a lower bound on
+its riding speed, since the time includes stops. A station's position is the median start position of the classic bicycle trips from it (a classic
 bicycle is docked at the station). For trips of 2 km or more, each day gives the share of electric trips faster than
-20 km/h in a straight line (about 25 km/h, 15.5 mph, along streets at a route factor of 1.25) and the 90th percentile
-of straight-line speed of electric and classic trips. The cap took effect on Friday 20 June 2025; 2024 has no cap and is
+FAST_KMH along the streets (config.py) and the 90th percentile of the speed of electric and classic trips. The cap took effect on Friday 20 June 2025; 2024 has no cap and is
 aligned on Friday 21 June 2024, so that each week holds the same weekdays.
 
 A within-route event study takes, for each route of 2 km or more with at least 400 trips, the weekly 10th and 50th
@@ -25,14 +24,17 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from config import OUT, WORK
+import repeats
+from config import FAST_KMH, OUT, WORK
+import network
 
 CAP = {2025: pd.Timestamp("2025-06-20"), 2024: pd.Timestamp("2024-06-21")}
-MIN_KM, FAST_KMH, MIN_ROUTE_TRIPS, MIN_CELL = 2.0, 20.0, 400, 8
+MIN_KM, MIN_ROUTE_TRIPS, MIN_CELL = 2.0, 400, 8
 
 
 def load(year):
-    d = pd.concat([pd.read_pickle(WORK / "trips" / f"{year}{m:02d}.pkl") for m in range(3, 10)], ignore_index=True)
+    d = pd.concat([repeats.drop_extract(pd.read_pickle(WORK / "trips" / f"{year}{m:02d}.pkl"), WORK / "trips" / f"{year}{m:02d}.pkl") for m in range(3, 10)],
+                  ignore_index=True)
     for c in ("s0", "s1"):
         d[c] = d[c].astype(str)
     # station coordinates: median start point of classic-bike trips (docked, so the station itself)
@@ -41,9 +43,7 @@ def load(year):
     d = d[d.s0.isin(xy.index) & d.s1.isin(xy.index)]
     la0, lo0 = xy.la0.reindex(d.s0).to_numpy(), xy.lo0.reindex(d.s0).to_numpy()
     la1, lo1 = xy.la0.reindex(d.s1).to_numpy(), xy.lo0.reindex(d.s1).to_numpy()
-    p = np.pi / 180
-    a = np.sin((la1 - la0) * p / 2) ** 2 + np.cos(la0 * p) * np.cos(la1 * p) * np.sin((lo1 - lo0) * p / 2) ** 2
-    d = d.assign(km=2 * 6371 * np.arcsin(np.sqrt(a)))
+    d = d.assign(km=network.km("New York", la0, lo0, la1, lo1))
     d["kmh"] = d.km / (d.dur / 3600)
     d["day"] = d.t0.dt.normalize()
     d["week"] = (d.day - CAP[year]).dt.days // 7          # week 0 starts on the cap date
@@ -71,14 +71,14 @@ def study(year):
     pre, post = d.day < CAP[year], d.day >= CAP[year]
     print(f"\n{year} (cap date {CAP[year].date()}): {len(d):,} trips, {top.ge(MIN_ROUTE_TRIPS).sum()} routes >= "
           f"{MIN_KM} km with {MIN_ROUTE_TRIPS}+ trips, {long.od.nunique()} used")
-    print(f"  electric trips >= {MIN_KM} km faster than {FAST_KMH:g} km/h straight-line: "
+    print(f"  electric trips >= {MIN_KM} km faster than {FAST_KMH:g} km/h along the streets: "
           f"before {share[share.index < CAP[year]].mean():.1%}, after {share[share.index >= CAP[year]].mean():.1%}")
     nd = {k: d.day[sel].nunique() for k, sel in (("before", pre), ("after", post))}
     for t, lab in ((True, "electric"), (False, "classic")):
         s = d[(d.km >= MIN_KM) & (d.ebike == t)]
         print(f"  {lab:8s} trips >= {MIN_KM} km per weekday: before {(s.day < CAP[year]).sum() / nd['before']:,.0f}, "
               f"after {(s.day >= CAP[year]).sum() / nd['after']:,.0f}")
-        print(f"  {lab:8s} 90th pct straight-line speed: before {s[s.day < CAP[year]].kmh.quantile(.9):.1f}, "
+        print(f"  {lab:8s} 90th pct street speed: before {s[s.day < CAP[year]].kmh.quantile(.9):.1f}, "
               f"after {s[s.day >= CAP[year]].kmh.quantile(.9):.1f} km/h")
     after = ev.loc[(ev.index >= 1) & (ev.index <= 10)].mean()
     print(f"  within-route electric minus classic log time, weeks 1-10 after vs before: fast riders (p10) "
@@ -96,8 +96,8 @@ def main():
         ax[1].plot((sp.index - CAP[y]).days, sp[True].to_numpy(), ".-", ms=3, lw=0.8, color=col[y], label=f"{y} electric")
         ax[1].plot((sp.index - CAP[y]).days, sp[False].to_numpy(), ".-", ms=3, lw=0.8, color=col[y], alpha=0.4,
                    label=f"{y} classic")
-    ax[0].set_ylabel(f"electric bicycle trips of {MIN_KM:g} km or more\nfaster than {FAST_KMH:g} km/h in a straight line (%)")
-    ax[1].set_ylabel(f"90th percentile straight-line speed,\ntrips of {MIN_KM:g} km or more (km/h)")
+    ax[0].set_ylabel(f"electric bicycle trips of {MIN_KM:g} km or more\nfaster than {FAST_KMH:g} km/h along the streets (%)")
+    ax[1].set_ylabel(f"90th percentile street speed,\ntrips of {MIN_KM:g} km or more (km/h)")
     for a in ax:
         a.set_xlabel("days from the date of the restriction (2024: from Friday 21 June)")
         a.axvline(0, color="k", lw=1, ls=":")

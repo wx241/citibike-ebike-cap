@@ -6,11 +6,12 @@ Reads every month of WORK/trips-all (extract_all.py) and OUT/stations.csv (stati
 Writes OUT/switching.csv (six weeks, all days) and OUT/switching-tenweek.csv (ten weeks, weekdays) and prints the
 results.
 
-The members' trips are counted by date, type of bicycle and band of straight-line distance between the stations (0.5
+The members' trips are counted by date, type of bicycle and band of street distance (network.py) between the stations (0.5
 km bands to 8 km, then 8 km or more), and the bands are then grouped into five: under 1 km, 1 to 2 km, 2 to 3 km, 3 to
-5 km and 5 km or more. The change in the electric share is stated in three equivalent ways, all from one estimate: the
-change in the electric share, in percentage points; the number of members' trips a year that moved from electric to
-classic bicycles; and the growth of classic and of electric trips beyond that of the comparison year.
+5 km and 5 km or more. The change is stated in two equivalent ways, from one estimate: the change in the electric share, in
+percentage points, and the number of members' trips a year that moved from electric to classic bicycles. The growth
+of classic and of electric trips beyond that of the comparison year is also given; these are two further estimates,
+whose difference is the change in the log-odds of the electric share.
 
 Weeks k count from 20 June 2025; week 0 is left out. There are two windows. The first, on all days, compares weeks -6 to
 -1 with weeks 1 to 6. The second, on weekdays only, compares weeks -10 to -1 with weeks 1 to 10, the window and the days
@@ -21,12 +22,17 @@ observed share after the cap with that effect removed; the change in share is th
 are minus the change in share times the members' trips in the band from 1 July 2025 to 30 June 2026, on the same days as
 the window. This assumes that the summer effect holds all year. Growth is the change in log trips per week of each type
 from before to after, in 2025 less the comparison year, expressed as percent. The 95 percent intervals come from B
-bootstrap samples of weeks, drawn within each period and year. Each window starts its own random generator from the same
+bootstrap samples of weeks, drawn within each period and year in blocks of BLOCK consecutive weeks (a
+circular block bootstrap, in which a block may wrap from the last week of a period to its first), with one draw of weeks shared by all distance bands. Each window starts its own random generator from the same
 seed, so the first window's results do not depend on the second."""
+import os
+
 import numpy as np
 import pandas as pd
 
+import repeats
 from config import OUT, WORK
+import network
 
 SRC = WORK / "trips-all"
 EDGES = list(np.arange(0, 8.01, 0.5)) + [99]
@@ -37,24 +43,22 @@ WINDOWS = {"six weeks, all days": (list(range(-6, 0)), list(range(1, 7)), False)
            "ten weeks, weekdays": (list(range(-10, 0)), list(range(1, 11)), True)}
 YEAR = (pd.Timestamp("2025-07-01"), pd.Timestamp("2026-07-01"))
 B = 1000
+BLOCK = int(os.environ.get("FINDINGS_BLOCK", "2"))   # weeks per block; 1 gives the ordinary bootstrap
 
 
 def load():
     """Members' trips by date, type of bicycle and distance band."""
-    # the distances are computed in single precision, the precision of the coordinates in the trip records; the
-    # precision decides the band of the few trips whose distance lies at the edge of a band
-    xy = pd.read_csv(OUT / "stations.csv").set_index("station")[["lat", "lon"]].astype("float32")
-    p = np.pi / 180
+    xy = pd.read_csv(OUT / "stations.csv").set_index("station")[["lat", "lon"]]
     parts = []
     for f in sorted(SRC.glob("*.pkl")):
         d = pd.read_pickle(f)
+        d = repeats.drop_extract(d, f)
         s0, s1 = d.s0.astype(str), d.s1.astype(str)
         ok = s0.isin(xy.index) & s1.isin(xy.index)
         d, s0, s1 = d[ok], s0[ok], s1[ok]
         la0, lo0 = xy.lat.reindex(s0).to_numpy(), xy.lon.reindex(s0).to_numpy()
         la1, lo1 = xy.lat.reindex(s1).to_numpy(), xy.lon.reindex(s1).to_numpy()
-        a = np.sin((la1 - la0) * p / 2) ** 2 + np.cos(la0 * p) * np.cos(la1 * p) * np.sin((lo1 - lo0) * p / 2) ** 2
-        km = 2 * 6371 * np.arcsin(np.sqrt(a))
+        km = network.km("New York", la0, lo0, la1, lo1)
         d = d.assign(date=d.t0.dt.normalize(),
                      band=pd.cut(km, EDGES, right=False, labels=[f"{e:g}" for e in EDGES[:-1]]))
         d = d[d.member]
@@ -92,27 +96,40 @@ def effects(t, c, pre, post):
     return did, te - ce, tc - cc, 100 * (s - s0)
 
 
-def window(d, pre, post):
+def blocks(rng, weeks, length):
+    """A circular block bootstrap sample of weeks: blocks of consecutive weeks, wrapped at the end of the period."""
+    weeks = np.asarray(weeks)
+    n = len(weeks)
+    starts = rng.integers(0, n, -(-n // length))
+    return np.concatenate([weeks[(st + np.arange(length)) % n] for st in starts])[:n]
+
+
+def window(d, pre, post, block=None):
     """The rows of results for one window, against each comparison year."""
     rng = np.random.default_rng(7353)
     yr = d[(d.date >= YEAR[0]) & (d.date < YEAR[1])].groupby("bandlab").n.sum()
     T = weekly(d, CAP, pre, post)
+    labs = [lab for _, _, lab in BANDS]
     rows = []
     for cname, cday in COMPARE.items():
         C = weekly(d, cday, pre, post)
+        # one draw of weeks serves every band, so the total keeps the dependence between bands within a week; blocks
+        # of BLOCK consecutive weeks keep the dependence between neighbouring weeks
+        bs = {lab: [] for lab in labs}
+        for _ in range(B):
+            L = block or BLOCK
+            pick = np.concatenate([blocks(rng, pre, L), blocks(rng, post, L)])
+            pick_c = np.concatenate([blocks(rng, pre, L), blocks(rng, post, L)])
+            for lab in labs:
+                bs[lab].append(effects(T.loc[lab].loc[pick], C.loc[lab].loc[pick_c], pre, post))
         draws = np.zeros(B)
-        for _, _, lab in BANDS:
+        for lab in labs:
             t, c = T.loc[lab], C.loc[lab]
             est = effects(t, c, pre, post)
-            bs = []
-            for _ in range(B):
-                pick = np.concatenate([rng.choice(pre, len(pre)), rng.choice(post, len(post))])
-                pick_c = np.concatenate([rng.choice(pre, len(pre)), rng.choice(post, len(post))])
-                bs.append(effects(t.loc[pick], c.loc[pick_c], pre, post))
-            bs = np.array(bs)
-            ci = np.percentile(bs, [2.5, 97.5], axis=0)
+            b = np.array(bs[lab])
+            ci = np.percentile(b, [2.5, 97.5], axis=0)
             n = yr[lab]
-            draws += -bs[:, 3] / 100 * n
+            draws += -b[:, 3] / 100 * n
             rows.append({"compare": cname, "band": lab, "member_trips_year": n,
                          "share_pts": est[3], "share_lo": ci[0, 3], "share_hi": ci[1, 3],
                          "trips_moved_year": -est[3] / 100 * n,
@@ -122,7 +139,7 @@ def window(d, pre, post):
                          "electric_growth_pct": 100 * np.expm1(est[1]),
                          "electric_lo": 100 * np.expm1(ci[0, 1]), "electric_hi": 100 * np.expm1(ci[1, 1])})
         tot = [r for r in rows if r["compare"] == cname]
-        # total over bands: the interval comes from the sum of the bands' bootstrap draws
+        # total over bands: the interval comes from the sum of the bands' draws, which share their weeks
         rows.append({"compare": cname, "band": "all bands", "member_trips_year": sum(r["member_trips_year"] for r in tot),
                      "trips_moved_year": sum(r["trips_moved_year"] for r in tot),
                      "moved_lo": np.percentile(draws, 2.5), "moved_hi": np.percentile(draws, 97.5)})
@@ -153,6 +170,15 @@ def main():
             print(f"all bands, percent of members' trips in the year: {100 * tot.trips_moved_year / tot.member_trips_year:.2f} "
                   f"({100 * tot.moved_lo / tot.member_trips_year:.2f} to {100 * tot.moved_hi / tot.member_trips_year:.2f})")
             print()
+        # the sensitivity of the interval of the total to the length of the blocks
+        for L in (1, 2, 3):
+            s = window(dw, pre, post, L)
+            for cname in COMPARE:
+                tot = s[(s["compare"] == cname) & (s["band"] == "all bands")].iloc[0]
+                print(f"  blocks of {L} week(s), comparison year {cname}: interval of the total "
+                      f"{100 * tot.moved_lo / tot.member_trips_year:.2f} to {100 * tot.moved_hi / tot.member_trips_year:.2f} "
+                      f"percent of members' trips")
+        print()
 
 
 if __name__ == "__main__":

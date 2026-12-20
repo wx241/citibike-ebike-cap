@@ -5,7 +5,7 @@ electric and classic trip times on their own, and casual riders.
 
 Reads the monthly trip files of March to September of 2024, 2025 and 2026 from RAW (see README.md) for New York and the
 four control systems, with the reading functions of control_cities.py.
-Writes WORK/tenweek-variants-routes.pkl, a store of the routes of each variant, system and year; a later run reuses it.
+Writes WORK/tenweek-variants-routes-*.pkl, a store of the routes of each variant, system and year; a later run reuses it.
 Prints the estimates.
 
 The filters are those of control_cities.py. The program keeps trips on electric and classic bicycles between two
@@ -13,8 +13,8 @@ different stations that last 1 to 90 minutes, and takes station coordinates from
 classic trips. One pass over each system's months builds, for each route and period, the trip count and the sum of log
 trip times by type of bicycle, for these cells:
   members, standard windows: weeks -10..-1 against 1..10 (week 0 left out), as in tenweek_design.py;
-  members, shifted windows: weeks -12..-3 against 1..10, so that the window before ends on the Thursday before the
-    directive of 5 June 2025 (and on the same weekday in 2024 and 2026);
+  members, shifted windows: weeks -12..-3 against 1..10, so that the window before ends on Thursday 5 June 2025,
+    the day of the directive (and on the same weekday in 2024 and 2026);
   casual riders, standard windows.
 Week k counts whole weeks from the Friday nearest 20 June (21 June 2024, 20 June 2025, 19 June 2026); k = -1 is the
 week before that Friday.
@@ -30,6 +30,7 @@ import pandas as pd
 
 import control_cities as cc
 from config import WORK
+import network
 
 SYSTEMS = ["New York", "Jersey City", "Washington", "Boston", "San Francisco"]
 CONTROLS = SYSTEMS[1:]
@@ -37,7 +38,7 @@ MONTHS = ["03", "04", "05", "06", "07", "08", "09"]
 CELLS = {"members, standard": ("member", -10, -1), "members, shifted": ("member", -12, -3),
          "casual, standard": ("casual", -10, -1)}
 B = 1000
-STORE = WORK / "tenweek-variants-routes.pkl"
+STORE = network.store("tenweek-variants-routes")
 
 
 def pct(x):
@@ -57,7 +58,7 @@ def aggregate(system, year):
             d = d.assign(mins=mins)[mins.between(1, 90)]
             c = d[(d.rideable_type == "classic_bike") & (d.member_casual == "member")]
             coords.append(c.groupby("start_station_id").agg(lat=("start_lat", "sum"), lng=("start_lng", "sum"),
-                                                            n=("start_lat", "size")))
+                                                            n=("start_lat", "count")))
             k = (d.started_at - day).dt.days // 7
             d = d.assign(k=k, ebike=d.rideable_type == "electric_bike", lt=np.log(d.mins))
             for cell, (who, a, b) in CELLS.items():
@@ -80,7 +81,7 @@ def aggregate(system, year):
             "electric": mean[(True, True)] - mean[(False, True)],
             "classic": mean[(True, False)] - mean[(False, False)],
             "weight": 4 / (1 / n).sum(axis=1)}).reset_index()
-        rc["km"] = cc.km_between(xy, rc.start_station_id, rc.end_station_id)
+        rc["km"] = cc.km_between(system, xy, rc.start_station_id, rc.end_station_id)
         out[cell] = rc.dropna(subset=["gap", "km"])
     return out
 

@@ -7,7 +7,7 @@ Reads WORK/trips/YYYYMM.pkl (extract.py) through feasibility.load, March to Sept
 Prints the results.
 
 The program uses members' weekday trips in weeks -10..10 around the date of each year (Friday 20 June 2025, Friday 21
-June 2024), with week 0 left out of both periods. For all trips and for each band of straight-line distance, it gives
+June 2024), with week 0 left out of both periods. For all trips and for each band of street distance (network.py), it gives
 the electric share of trips and the trips per weekday by type of bicycle, ten weeks before and ten weeks after, and the
 change in 2025 less the change in 2024.
 """

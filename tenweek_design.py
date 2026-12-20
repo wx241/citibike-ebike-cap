@@ -4,7 +4,7 @@ with the checks of the effect.
 
     python tenweek_design.py > outputs/tenweek-results.txt
 
-Reads WORK/control-cities-routes.pkl (control_cities.py): for each system and year, each route with at least three
+Reads WORK/control-cities-routes-*.pkl (control_cities.py): for each system and year, each route with at least three
 electric and three classic trips by members in the ten weeks before and the ten weeks after the Friday nearest 20 June,
 with its change in the gap of mean log trip times (after minus before), its weight (the harmonic mean of the four
 counts) and its distance.
@@ -25,7 +25,8 @@ two years without a new cap, and leave each control out in turn.
 import numpy as np
 import pandas as pd
 
-from config import OUT, WORK
+from config import OUT
+import network
 
 BANDS = [(0.5, 1.5, "0.5 to 1.5 km"), (1.5, 3.0, "1.5 to 3 km"), (3.0, 8.0, "3 to 8 km")]
 CONTROLS = ["Jersey City", "Washington", "Boston", "San Francisco"]
@@ -38,7 +39,7 @@ def pct(x):
 
 def main():
     rng = np.random.default_rng(20250620)
-    routes = pd.read_pickle(WORK / "control-cities-routes.pkl")
+    routes = pd.read_pickle(network.store("control-cities-routes"))
     est, draws = {}, {}
     for (system, year), (rc, _, _) in routes.items():
         for lo, hi, lab in BANDS:
@@ -82,6 +83,14 @@ def main():
     P = pd.DataFrame(plac)
     print("\neach system's own change net of 2024, percent:")
     print(P.pivot(index="system", columns="band", values="change_pct").round(2).to_string())
+    print("\nthe same with 95 percent intervals from bootstrap samples of routes, percent:")
+    for s in ["New York"] + CONTROLS:
+        cells = []
+        for _, _, lab in BANDS:
+            d = draws[(s, 2025, lab)] - draws[(s, 2024, lab)]
+            e = est[(s, 2025, lab)] - est[(s, 2024, lab)]
+            cells.append(f"{lab} {pct(e):.2f} [{pct(np.quantile(d, 0.025)):.2f}, {pct(np.quantile(d, 0.975)):.2f}]")
+        print(f"  {s}: " + "; ".join(cells))
 
     def change(s, lab, base):
         """System s's change in 2025 less its change in the base year(s), estimate and bootstrap draws."""
