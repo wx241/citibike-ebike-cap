@@ -123,11 +123,11 @@ def figures(diff, P):
 
     def mark_date(ax):
         # name the dashed line at the top of the frame, just right of it
-        ax.text(-0.3, 0.98, "20 June 2025", transform=ax.get_xaxis_transform(), fontsize=7.5, color=ink2,
+        ax.text(0.2, 0.98, "Friday 20 June 2025", transform=ax.get_xaxis_transform(), fontsize=7.5, color=ink2,
                 va="top", ha="left", bbox=dict(fc="white", ec="none", pad=0.5))
 
     def style(ax):
-        ax.axvline(-0.5, color=ink2, lw=0.8, ls=(0, (3, 2)))
+        ax.axvline(0, color=ink2, lw=0.8, ls=(0, (3, 2)))
         ax.set_xticks([-10, -5, 0, 5, 10])
         ax.grid(axis="y", color="#e5e5e5", lw=0.6)
         ax.set_axisbelow(True)
