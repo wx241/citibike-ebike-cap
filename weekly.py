@@ -121,6 +121,17 @@ def figures(diff, P):
     plt.rcParams.update({"font.size": 8, "axes.edgecolor": ink2, "xtick.color": ink2, "ytick.color": ink2,
                          "axes.labelcolor": ink, "font.family": "sans-serif"})
 
+    # each point is a whole week, so it is drawn at the middle of its week: week 0, from Friday 20 June 2025, at 0.5.
+    # The line is broken at 20 June, so that no segment joins a week before it to a week after it, and a change
+    # at 20 June shows as a step at the dashed line, not as a slope that starts the week before
+    MID = 0.5
+
+    def brk(k, v):
+        x = np.asarray(k, dtype=float) + MID
+        y = np.asarray(v, dtype=float)
+        cut = np.searchsorted(x, 0.0)
+        return np.insert(x, cut, np.nan), np.insert(y, cut, np.nan)
+
     def mark_date(ax):
         # name the dashed line at the top of the frame, just right of it
         ax.text(0.2, 0.98, "Friday 20 June 2025", transform=ax.get_xaxis_transform(), fontsize=7.5, color=ink2,
@@ -142,9 +153,9 @@ def figures(diff, P):
         ax.axhline(0, color=ink2, lw=0.6)
         ctrl = [s for s in CONTROLS if s in d]
         for i, s in enumerate(ctrl):
-            ax.plot(d.index, d[s], color=grey, lw=0.8, alpha=0.6, label="Each control" if i == 0 else None)
-        ax.plot(d.index, d[ctrl].mean(axis=1), color=grey, lw=2, label="Simple mean of the controls")
-        ax.plot(d.index, d["New York"], color=blue, lw=2, label="New York")
+            ax.plot(*brk(d.index, d[s]), color=grey, lw=0.8, alpha=0.6, label="Each control" if i == 0 else None)
+        ax.plot(*brk(d.index, d[ctrl].mean(axis=1)), color=grey, lw=2, label="Simple mean of the controls")
+        ax.plot(*brk(d.index, d["New York"]), color=blue, lw=2, label="New York")
         style(ax)
         ax.spines["top"].set_visible(True)
         ax.spines["top"].set_color("#bdbdbd")
@@ -160,7 +171,7 @@ def figures(diff, P):
         ax.set_yticks([-5, 0, 5])
     d3 = diff[diff.band == BANDS[-1][2]].pivot_table(index="k", columns="system", values="diff")
     peak_k = d3["Jersey City"].idxmax()
-    axes[-1].text(peak_k + 0.3, hi_ - 0.6, f"Jersey City, up to {d3['Jersey City'].max():.1f}", fontsize=7.5,
+    axes[-1].text(peak_k + MID + 0.3, hi_ - 0.6, f"Jersey City, up to {d3['Jersey City'].max():.1f}", fontsize=7.5,
                   color=ink2, va="top")
     axes[-1].set_xlabel("Week from 20 June 2025", color=ink)
     fig.supylabel("Change in the gap, 2025 less 2024 (%)", fontsize=8.5, color=ink)
@@ -179,13 +190,13 @@ def figures(diff, P):
 
     def index(s, y):
         v = F.loc[s][y]
-        return 100 * v / v[v.index < 0].mean()
+        return brk(v.index, 100 * v / v[v.index < 0].mean())
 
     fig, ax = plt.subplots(figsize=(7.0, 3.4))
     for i, s in enumerate(CONTROLS):
-        ax.plot(index(s, 2025), color=grey, lw=0.9, alpha=0.8, label="Each control, 2025" if i == 0 else None)
-    ax.plot(index("New York", 2024), color=blue, lw=1.4, ls=(0, (4, 2)), alpha=0.6, label="New York, 2024")
-    ax.plot(index("New York", 2025), color=blue, lw=2.2, label="New York, 2025")
+        ax.plot(*index(s, 2025), color=grey, lw=0.9, alpha=0.8, label="Each control, 2025" if i == 0 else None)
+    ax.plot(*index("New York", 2024), color=blue, lw=1.4, ls=(0, (4, 2)), alpha=0.6, label="New York, 2024")
+    ax.plot(*index("New York", 2025), color=blue, lw=2.2, label="New York, 2025")
     ax.axhline(100, color=ink2, lw=0.6)
     style(ax)
     ax.set_ylim(0, 150)
