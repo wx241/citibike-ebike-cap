@@ -1,7 +1,7 @@
-# Code for "Time, Trips and Safety under a Motor-Assist Speed Cap on Shared Electric Bicycles in New York City"
+# Code for "Time, Trips and Safety under a Lower Assistance Cut-off Speed for Shared Electric Bicycles in New York City"
 
-This repository holds the code that computes every number of the paper "Time, Trips and Safety under a Motor-Assist
-Speed Cap on Shared Electric Bicycles in New York City" and of its supplemental information. On 20 June 2025 New York
+This repository holds the code that computes every number of the paper "Time, Trips and Safety under a Lower Assistance
+Cut-off Speed for Shared Electric Bicycles in New York City" and of its supplemental information. On 20 June 2025 New York
 City lowered the speed up to which the motor of Citi Bike's electric bicycles assists the rider, from 29 to 24 km/h
 (18 to 15 mph). The paper compares the gap between electric and classic trip times on the same routes in New York with
 four other bike-share systems of the same operator, in the ten weeks before and after the change and against the same
@@ -182,7 +182,7 @@ The bootstrap and every other random draw use fixed seeds, so a run gives the sa
 | The checks of the street network | `control-cities-results.txt` | last lines |
 | The weights of the controls, and the checks of the effect | `tenweek-results.txt` | the checks |
 | The window ending on 5 June, electric and classic trips apart, and casual riders | `tenweek-variants-results.txt` | rows "New York net of 2024 and of the controls" |
-| The placebos, the two models of the shocks and their intervals | `shock-interval-results.txt` | first and second tables, and the lines of the model of levels |
+| The placebos, the two models of the shocks and their intervals (the supplement calls the model of differences "the calculation that assumes permanent shocks" and the model of levels "the calculation that assumes transitory shocks") | `shock-interval-results.txt` | first and second tables, and the lines of the model of levels |
 | The interval of the hours | `shock-interval-results.txt`, `hours-interval.csv` | lines "hours" and "the interval of the hours reported" |
 | The two ranks | `shock-interval-results.txt` | lines "rank" |
 | The rider-hours by band and in all, the counts of trips, and the hours before the citywide rule | `hours-results.txt` | lines by band, "total" and the last lines |

@@ -1,4 +1,5 @@
-"""Set the riders' added time against the deaths and injuries that the cap would need to prevent, and draw the figure.
+"""Set the riders' added time against the deaths and injuries that the cap would need to prevent, and draw the figure
+that sets the cost of that time against the predicted benefit in dollars.
 
     python safety.py > outputs/safety-results.txt
 
@@ -23,13 +24,17 @@ those years, so a second baseline scales the yearly average to the electric trip
 harm per electric trip (exposure.py).
 
 The deaths and injuries that the cap may prevent are predicted, not measured. The prediction uses the power model of
-speed and harm of Nilsson: harm changes by the ratio of mean speeds raised to an exponent. The exponents are Elvik's
+speed and road safety of Nilsson: harm changes by the ratio of mean speeds raised to an exponent. The exponents are Elvik's
 (2009) estimates, as reprinted in Table 1 of Elvik (2013), for fatalities and for all injured road users: those of
 urban and residential roads (3.0 and 1.4) and of all roads (4.3 and 2.0). The model was
 estimated on motor traffic and has not been tested on bicycles. The fall in mean speed is the added hours divided by the
 observed electric hours of all riders in the year, since a trip's distance does not change. Trip time includes
 stops, so the fall in trip speed understates the fall in riding speed. The cap cut mostly the fastest trips, whereas
 the model uses the mean speed, so the prediction may err in either direction.
+
+Names in the paper: the baseline "yearly average" is the paper's "2021-25 yearly average", and "constant harm per
+trip" is the paper's "2021-25 rate per trip applied to the electric trips of July 2025 to June 2026". The names here
+and in the outputs are kept so that the outputs of earlier runs still match.
 """
 import numpy as np
 import pandas as pd
@@ -117,51 +122,96 @@ def main():
         r = R.set_index("row").loc[f"predicted, {bk}"]
         print(f"ratio of cost at $40.20 an hour to predicted benefit, {bk}: urban roads {c / r.benefit_usd:.2f}, "
               f"all roads {c / r.benefit_usd_all_roads:.2f}")
-    figure(R)
+    figure(R, hours, h_lo, h_hi, tot.electric_hours.sum(), scale)
 
 
-def figure(R):
+def figure(R, hours, h_lo, h_hi, electric_hours, scale):
+    """Draw the yearly cost of the added time and the yearly value of the harm predicted to be prevented, in dollars,
+    against the added rider-hours.
+
+    The cost and the predicted benefit both rest on the added hours, so both are drawn as functions of the hours across
+    their 95 percent confidence interval. The cost is the hours times the value of time. The benefit is the power model
+    of speed and road safety applied to the fall in mean speed, hours / electric_hours, for the four combinations of the two
+    baselines of harm and the two sets of exponents; the band runs from the lowest to the highest of the four. The dots
+    mark the values at the estimate of the hours. A lower panel on the same horizontal axis draws the 95 percent
+    confidence interval of the hours around the estimate, with its two ends labelled.
+    """
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    blue, orange, grey, ink, ink2 = "#257de0", "#f47230", "#666666", "#191919", "#666666"
-    plt.rcParams.update({"font.size": 8, "axes.edgecolor": ink2, "axes.labelcolor": ink, "xtick.color": ink2,
-                         "ytick.color": ink, "font.family": "sans-serif"})
+    blue, orange, ink, ink2 = "#257de0", "#f47230", "#191919", "#666666"
+    plt.rcParams.update({"font.size": 8, "axes.edgecolor": ink2, "xtick.color": ink2, "ytick.color": ink2,
+                         "font.family": "sans-serif"})
     R = R.set_index("row")
-    spec = [  # row, label, colour, marker
-        ("needed, $40.20 an hour", "Needed to equal the cost in time,\nat $40.20 an hour", blue, "o"),
-        ("needed, $20.10 an hour", "Needed to equal the cost in time,\nat $20.10 an hour", blue, "s"),
-        ("predicted, yearly average", "Predicted to be prevented,\nharm at the yearly average,\nurban roads to all roads", orange, "o"),
-        ("predicted, constant harm per trip", "Predicted to be prevented,\nharm per trip held constant,\nurban roads to all roads", orange, "s"),
-        ("before the cap", "On Citi Bike electric bicycles before the cap;\nhollow: scaled to the trips of 2025-26", grey, "D"),
-    ]
-    fig, axes = plt.subplots(1, 2, figsize=(7.0, 3.3), sharey=True)
-    for ax, what, title in ((axes[0], "deaths", "Deaths a year"), (axes[1], "injuries", "Injuries a year")):
-        for y, (row, _, col, mk) in enumerate(spec):
-            r = R.loc[row]
-            if row.startswith("predicted"):
-                # two predictions, for urban roads (lower) and all roads (higher), drawn as one thick bar between
-                # them; it is the range between two assumptions, not a confidence interval
-                ax.plot([r[f"{what}_lo"], r[f"{what}_hi"]], [y, y], color=col, lw=6, solid_capstyle="butt")
-                continue
-            elif np.isfinite(r[f"{what}_lo"]):
-                ax.plot([r[f"{what}_lo"], r[f"{what}_hi"]], [y, y], color=col, lw=2, solid_capstyle="round")
-            ax.plot(r[what], y, mk, color=col, ms=6, mec="white", mew=1.5, zorder=3)
-            if row == "before the cap":
-                ax.plot(r[f"{what}_scaled"], y, mk, color="white", mec=col, mew=1.5, ms=6, zorder=3)
-        ax.set_title(title, fontsize=9, color=ink, loc="left")
-        low = min(0.0, np.nanmin(R[f"{what}_lo"].to_numpy(dtype=float)))
-        ax.set_xlim(left=1.1 * low if low < 0 else 0)
-        if low < 0:
-            ax.axvline(0, color=ink2, lw=0.6)
-        ax.grid(axis="x", color="#e5e5e5", lw=0.6)
-        ax.set_axisbelow(True)
+    d0, i0 = R.loc["before the cap", "deaths"], R.loc["before the cap", "injuries"]
+
+    def benefit(h, sc, ek):
+        ed, ei = EXPONENTS[ek]
+        f = 1 - h / electric_hours
+        return ((1 - f ** ed) * d0 * sc * VK + (1 - f ** ei) * i0 * sc * VU) / 1e6
+
+    h = np.linspace(h_lo, h_hi, 200)
+    curves = [benefit(h, sc, ek) for sc in (1.0, scale) for ek in EXPONENTS]
+    # two panels on one horizontal axis: the dollars above, and below them the 95 percent confidence interval of the
+    # added hours, drawn as an interval around the estimate on the axis of the hours
+    fig, (ax, ax2) = plt.subplots(2, 1, figsize=(7.0, 4.3), sharex=True, gridspec_kw={"height_ratios": [6, 1]})
+    ax.axhline(0, color=ink2, lw=0.6)
+    for a_ in (ax, ax2):
+        a_.axvline(0, color=ink2, lw=0.6)
+        a_.axvline(hours / 1e3, color=ink2, lw=0.8, ls=(0, (4, 3)))
+        for e in (h_lo, h_hi):
+            a_.axvline(e / 1e3, color=ink2, lw=0.7, ls=(0, (1, 2)))
+    ax.fill_between(h / 1e3, np.minimum.reduce(curves), np.maximum.reduce(curves), color=orange, alpha=0.25, lw=0,
+                    label="Predicted safety benefit: four predictions and their range")
+    ax.plot(h / 1e3, h * 40.20 / 1e6, color=blue, lw=2, label="Cost of the added time at \\$40.20 an hour")
+    ax.plot(h / 1e3, h * 20.10 / 1e6, color=blue, lw=2, ls=(0, (2, 1.5)),
+            label="Cost of the added time at \\$20.10 an hour")
+    # the values at the estimate of the hours; each label sits in a gap between the lines
+    for v, colour, side, dy in ((benefit(hours, scale, "all roads"), orange, "left", 0.5),
+                                (hours * 40.20 / 1e6, blue, "right", 0.0),
+                                (benefit(hours, 1.0, "urban roads"), orange, "left", 0.0),
+                                (hours * 20.10 / 1e6, blue, "right", -0.7)):
+        ax.plot(hours / 1e3, v, "o", ms=6, color=colour, mec="white", mew=1.2, zorder=4)
+        x = hours / 1e3 + (6 if side == "right" else -6)
+        rate = ""
+        if colour == blue:
+            rate = " (\\$40.20/hour)" if abs(v - hours * 40.20 / 1e6) < 1e-9 else " (\\$20.10/hour)"
+        ax.text(x, v + dy, f"\\${v:.1f} million{rate}", color=ink, va="center",
+                ha="right" if side == "left" else "left", fontsize=7.5,
+                bbox=dict(fc="white", ec="none", pad=0.3, alpha=0.85), zorder=5)
+    # direct labels at the right end of each line of the band
+    xe = h_hi / 1e3 + 6
+    names = {(1.0, "urban roads"): "Yearly average, urban roads", (1.0, "all roads"): "Yearly average, all roads",
+             (scale, "urban roads"): "Rate per trip, urban roads", (scale, "all roads"): "Rate per trip, all roads"}
+    for (sc, ek), lab in names.items():
+        ax.plot(h / 1e3, benefit(h, sc, ek), color=orange, lw=0.9)
+        ax.text(xe, benefit(h_hi, sc, ek), lab, color=ink, va="center", fontsize=7)
+    ax.text(hours / 1e3 + 4, 0.75 * ax.get_ylim()[1], f"Estimate, {hours / 1e3:,.0f}", color=ink2, fontsize=7.5,
+            va="top")
+    ax.legend(loc="upper left", frameon=True, facecolor="white", edgecolor="none", framealpha=1, fontsize=7.5,
+              borderaxespad=0, bbox_to_anchor=(0.015, 1.0))
+    ax.set_ylabel("Millions of 2024 dollars a year", color=ink)
+    # the interval of the hours, with its ends labelled in thousands of hours
+    ax2.errorbar([hours / 1e3], [0], xerr=[[(hours - h_lo) / 1e3], [(h_hi - hours) / 1e3]], fmt="o", color=ink,
+                 ms=5, lw=1.2, capsize=4, capthick=1.2)
+    ax2.text(h_lo / 1e3, 0.45, f"\u2212{-h_lo / 1e3:,.0f}", ha="center", va="bottom", color=ink, fontsize=7.5,
+             bbox=dict(fc="white", ec="none", pad=1))
+    ax2.text(h_hi / 1e3, 0.45, f"{h_hi / 1e3:,.0f}", ha="center", va="bottom", color=ink, fontsize=7.5,
+             bbox=dict(fc="white", ec="none", pad=1))
+    ax2.text((h_lo + h_hi) / 2e3, -0.45, "95 percent confidence interval of the added rider-hours", ha="center",
+             va="top", color=ink, fontsize=7.5, bbox=dict(fc="white", ec="none", pad=1), zorder=5)
+    ax2.set_ylim(-1.3, 1.3)
+    ax2.set_yticks([])
+    ax2.spines["left"].set_visible(False)
+    ax2.set_xlabel("Added rider-hours a year, in thousands. Negative values mean time saved.", color=ink)
+    ax2.set_xlim(h_lo / 1e3 - 30, h_hi / 1e3 + 120)
+    ax2.set_xticks([0, 100, 200, 300, 400])
+    for a_ in (ax, ax2):
         for side in ("top", "right"):
-            ax.spines[side].set_visible(False)
-    axes[0].set_yticks(range(len(spec)), [s[1] for s in spec])
-    axes[0].invert_yaxis()
-    fig.tight_layout()
+            a_.spines[side].set_visible(False)
+    ax.tick_params(labelbottom=False)
+    fig.tight_layout(h_pad=0.4)
     fig.savefig(OUT / "safety.pdf")
     fig.savefig(OUT / "safety.jpg", dpi=600, pil_kwargs={"quality": 95})
 

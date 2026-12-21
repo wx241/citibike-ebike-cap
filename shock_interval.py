@@ -50,6 +50,11 @@ from 19 to 25 values; the interval with 4 degrees of freedom, one per control, i
 of levels fits the levels on the percent scale and the effect is a difference on that scale; for changes of a few
 percent the difference between this and the log scale is of second order.
 
+Names in the paper: the supplement calls the model of differences "the calculation that assumes permanent shocks"
+and the model of levels "the calculation that assumes transitory shocks"; the outputs' "change from one year to the
+next" is the supplement's "difference between years". The names here and in the outputs are
+kept as they were, so that the outputs of earlier runs still match.
+
 Two ranks describe where New York's change falls among the placebos. They are descriptions and not tests, because
 they would be exact significance levels only if New York's change and the placebos were exchangeable. The first compares New York's fall in the share of fast
 trips in 2025 with every other system-year (Jersey City 2021 left out, as in the placebos). The second compares New
