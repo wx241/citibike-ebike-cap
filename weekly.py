@@ -121,6 +121,11 @@ def figures(diff, P):
     plt.rcParams.update({"font.size": 8, "axes.edgecolor": ink2, "xtick.color": ink2, "ytick.color": ink2,
                          "axes.labelcolor": ink, "font.family": "sans-serif"})
 
+    def mark_date(ax):
+        # name the dashed line at the top of the frame, just right of it
+        ax.text(-0.3, 0.98, "20 June 2025", transform=ax.get_xaxis_transform(), fontsize=7.5, color=ink2,
+                va="top", ha="left", bbox=dict(fc="white", ec="none", pad=0.5))
+
     def style(ax):
         ax.axvline(-0.5, color=ink2, lw=0.8, ls=(0, (3, 2)))
         ax.set_xticks([-10, -5, 0, 5, 10])
@@ -150,13 +155,14 @@ def figures(diff, P):
     # spike on routes of 3 to 8 km, is marked with its peak
     lo_, hi_ = -7, 7
     axes[0].set_ylim(lo_, hi_)
+    mark_date(axes[0])
     for ax in axes:
         ax.set_yticks([-5, 0, 5])
     d3 = diff[diff.band == BANDS[-1][2]].pivot_table(index="k", columns="system", values="diff")
     peak_k = d3["Jersey City"].idxmax()
     axes[-1].text(peak_k + 0.3, hi_ - 0.6, f"Jersey City, up to {d3['Jersey City'].max():.1f}", fontsize=7.5,
                   color=ink2, va="top")
-    axes[-1].set_xlabel("Week from 20 June 2025 (from 21 June 2024)", color=ink)
+    axes[-1].set_xlabel("Week from 20 June 2025", color=ink)
     fig.supylabel("Change in the gap, 2025 less 2024 (%)", fontsize=8.5, color=ink)
     h_, l_ = axes[0].get_legend_handles_labels()
     order = [2, 1, 0]
@@ -167,35 +173,28 @@ def figures(diff, P):
     fig.savefig(OUT / "weekly-gap.jpg", dpi=600, pil_kwargs={"quality": 95})
     plt.close(fig)
 
-    # the share of fast trips, 2024 and 2025, one panel per system
+    # the share of fast trips in one panel: each system's weekly share as a percent of its own mean in the ten weeks
+    # before 20 June of the same year, so that 100 means "as before" for every system whatever its level
     F = P.xs("fast share", level="band")
-    systems = ["New York"] + CONTROLS
-    # one tall frame: the systems are sections of the vertical axis, on one scale and one shared week axis
-    fig, axes = plt.subplots(5, 1, figsize=(7.0, 7.2), sharex=True, gridspec_kw={"hspace": 0})
-    for ax, s in zip(axes, systems):
-        d = F.loc[s]
-        ax.plot(d.index, d[2024], color=grey, lw=1.5, label="2024")
-        ax.plot(d.index, d[2025], color=blue, lw=2, label="2025")
-        style(ax)
-        ax.spines["top"].set_visible(True)
-        ax.spines["top"].set_color("#bdbdbd")
-        ax.text(1.01, 0.5, s.replace(" ", "\n", 1) if s == "San Francisco" else s, transform=ax.transAxes,
-                fontsize=8.5, color=ink, va="center", ha="left")
-    axes[0].spines["top"].set_visible(False)
-    # each section has its own scale, fitted to its own values with a margin, so that its weekly movement shows
-    from matplotlib.ticker import MaxNLocator
-    for ax, s in zip(axes, systems):
-        v = F.loc[s][[2024, 2025]]
-        lo, hi = v.min().min(), v.max().max()
-        pad = 0.18 * (hi - lo)
-        ax.set_ylim(lo - pad, hi + pad)
-        ax.yaxis.set_major_locator(MaxNLocator(nbins=3, steps=[1, 2, 5]))
-    axes[-1].set_xlabel("Week from 20 June 2025 (from 21 June 2024)", color=ink)
-    fig.supylabel("Fast electric trips (%)", fontsize=8.5, color=ink)
-    h_, l_ = axes[0].get_legend_handles_labels()
-    fig.legend(h_[::-1], l_[::-1], loc="upper center", ncol=2, frameon=False, fontsize=8)
-    fig.tight_layout(rect=(0, 0, 1, 0.96))
-    fig.subplots_adjust(hspace=0)
+
+    def index(s, y):
+        v = F.loc[s][y]
+        return 100 * v / v[v.index < 0].mean()
+
+    fig, ax = plt.subplots(figsize=(7.0, 3.4))
+    for i, s in enumerate(CONTROLS):
+        ax.plot(index(s, 2025), color=grey, lw=0.9, alpha=0.8, label="Each control, 2025" if i == 0 else None)
+    ax.plot(index("New York", 2024), color=blue, lw=1.4, ls=(0, (4, 2)), alpha=0.6, label="New York, 2024")
+    ax.plot(index("New York", 2025), color=blue, lw=2.2, label="New York, 2025")
+    ax.axhline(100, color=ink2, lw=0.6)
+    style(ax)
+    ax.set_ylim(0, 150)
+    ax.set_yticks([0, 25, 50, 75, 100, 125, 150])
+    mark_date(ax)
+    ax.set_xlabel("Week from 20 June 2025", color=ink)
+    ax.set_ylabel("Share of fast electric trips,\npercent of its mean before 20 June", color=ink)
+    ax.legend(frameon=False, loc="lower left", fontsize=8)
+    fig.tight_layout()
     fig.savefig(OUT / "weekly-fast.pdf")
     fig.savefig(OUT / "weekly-fast.jpg", dpi=600, pil_kwargs={"quality": 95})
     plt.close(fig)
