@@ -4,10 +4,10 @@
 #     sh run_all.sh
 #
 # The locations of the raw trip files, the working data and the results are set in config.py or by the environment
-# variables FINDINGS_RAW, FINDINGS_WORK, FINDINGS_OSM, FINDINGS_CRASH and FINDINGS_OUT. The Python interpreter is "python" unless PYTHON is set.
+# variables FINDINGS_RAW, FINDINGS_WORK, FINDINGS_OSM and FINDINGS_OUT. The Python interpreter is "python" unless PYTHON is set.
 # The extraction steps and the programs that keep stores of routes skip every month or system-year whose working data
-# already exist. exposure.py reads raw files on every run. The check against the police crash records
-# (crash_build.py and crash_check.py) is not run here; see README.md.
+# already exist. exposure.py reads raw files on every run. The tests are run
+# apart; see README.md.
 set -e
 cd "$(dirname "$0")"
 PY=${PYTHON:-python}

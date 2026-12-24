@@ -8,7 +8,6 @@ can be set by an environment variable; otherwise it is a folder of this reposito
     FINDINGS_WORK   the working data                (default: data/work)
     FINDINGS_OUT    the results                     (default: outputs)
     FINDINGS_OSM    the OpenStreetMap extracts      (default: data/osm)
-    FINDINGS_CRASH  the police crash records        (default: data/crash), for the check of crash_build.py
 """
 import os
 from pathlib import Path
@@ -19,7 +18,6 @@ ROOT = Path(__file__).resolve().parent
 RAW = Path(os.environ.get("FINDINGS_RAW", ROOT / "data" / "raw"))
 WORK = Path(os.environ.get("FINDINGS_WORK", ROOT / "data" / "work"))
 OSM = Path(os.environ.get("FINDINGS_OSM", ROOT / "data" / "osm"))
-CRASH = Path(os.environ.get("FINDINGS_CRASH", ROOT / "data" / "crash"))   # the police crash records (crash_build.py)
 OUT = Path(os.environ.get("FINDINGS_OUT", ROOT / "outputs"))
 OUT.mkdir(parents=True, exist_ok=True)
 

@@ -24,14 +24,13 @@ needs about 8 GB of memory.
 
 ## Settings
 
-`config.py` sets five folders. Each can be changed by an environment variable.
+`config.py` sets four folders. Each can be changed by an environment variable.
 
 | Setting | Environment variable | Default | Contents |
 |---|---|---|---|
 | `RAW` | `FINDINGS_RAW` | `data/raw` | the raw trip files, as downloaded |
 | `OSM` | `FINDINGS_OSM` | `data/osm` | the OpenStreetMap extracts, as downloaded |
 | `WORK` | `FINDINGS_WORK` | `data/work` | the working data that the programs build |
-| `CRASH` | `FINDINGS_CRASH` | `data/crash` | the police crash records, for one check only |
 | `OUT` | `FINDINGS_OUT` | `outputs` | every result |
 
 The folders `data` and `outputs` are not part of the repository.
@@ -154,22 +153,27 @@ Steps 3, 4, 5 and 16 read the raw files once and keep what they need in a store 
 month that is already extracted. Step 11 reads raw files on every run. Each program reads only the outputs of
 the steps before it.
 
-## The check against the police crash records
-
-The supplement sets the comparison with safety beside the crashes that the police recorded. Two programs make that
-check, and `run_all.sh` does not run them. `crash_build.py` builds monthly counts of crashes and injuries involving
-electric and pedal bicycles from the three tables of the NYPD Motor Vehicle Collisions on NYC Open Data (Crashes,
-h9gi-nx95; Vehicles, bm4k-52h4; Person, f55k-p6yu), and from the borough boundaries (gthc-hcne). The paper used the
-rows from 1 January 2023, downloaded on 7 October 2026 through the Socrata API as CSV pages of 50,000 rows, placed in
-`CRASH/raw` as `crashes_part000.csv`, `vehicles_part000.csv`, `persons_part000.csv` and so on, with the boundaries as
-`boro_gthc-hcne.geojson`. `crash_check.py` then fits the steps at the cap and at the citywide rule:
-
-    python crash_build.py
-    python crash_check.py > outputs/crash-check-results.txt
-
-The police amend their records, so a later download gives slightly different counts.
-
 The bootstrap and every other random draw use fixed seeds, so a run gives the same numbers every time.
+
+## Tests
+
+The folder `tests` checks the programs on made-up trips whose answers are known:
+
+    pip install pytest
+    python -m pytest tests
+
+The tests need neither the trip records nor the map, and they write only to temporary folders. They take about half a
+minute.
+
+| File | What it checks |
+|---|---|
+| `test_effect.py` | A slowdown planted in made-up raw files of the five systems comes back exactly, and no slowdown comes back as zero. The gap, the weight and the fast share match hand calculations. A trip in two monthly files counts once |
+| `test_hours_and_safety.py` | The added hours, the break-even, the predicted deaths and the weekday counts match hand calculations |
+| `test_intervals.py` | The variance of the system-wide shocks and the interval of the effect match their formulas |
+| `test_network.py` | The street distance on a small made-up map is the shortest allowed path |
+
+The tests do not cover `placebo_years.py`, `tenweek_variants.py`, `stations.py`, `switching.py`, `exposure.py`,
+`speeds.py`, `weekly.py` or the event study of `feasibility.py`.
 
 ## Where each number is
 
@@ -196,7 +200,6 @@ The bootstrap and every other random draw use fixed seeds, so a run gives the sa
 | The weekly gap and the weekly share of fast trips, by system | `weekly-results.txt` | every line |
 | The placebo years, and the shares of fast trips of 2021 to 2023 | `placebo-years.csv` | one row a system-year |
 | The monthly count of electric trips | `exposure-results.txt` | every line |
-| The steps in the police records at the cap and at the citywide rule | `crash-check-results.txt` | every line |
 | The check with one-way streets ridden in their legal direction | the files of a run with `FINDINGS_ONEWAY=1` | as in the main run |
 | The effect with straight-line distances | `tenweek-effects.csv`, from a run of `control_cities.py`, `placebo_years.py` and `tenweek_design.py` with `FINDINGS_DISTANCE=straight`; it gives 2.41, 3.11 and 4.15 percent, as the first version did | |
 
