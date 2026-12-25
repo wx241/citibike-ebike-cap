@@ -1,0 +1,85 @@
+[data] New York 2024: raw rows 26458969, duplicate ride_ids 0, Part A trips Apr-Sep 20262460, stations 2263, no position 83, over 250 m 3, median snap 5.3 m
+[data] New York 2025: raw rows 28206527, duplicate ride_ids 0, Part A trips Apr-Sep 22159030, stations 2259, no position 74, over 250 m 4, median snap 5.2 m
+[data] Jersey City 2024: raw rows 622162, duplicate ride_ids 24, Part A trips Apr-Sep 436454, stations 422, no position 339, over 250 m 0, median snap 5.7 m
+[data] Jersey City 2025: raw rows 604142, duplicate ride_ids 0, Part A trips Apr-Sep 440104, stations 368, no position 272, over 250 m 0, median snap 6.0 m
+[data] Washington 2024: raw rows 3459005, duplicate ride_ids 141, Part A trips Apr-Sep 1527269, stations 790, no position 0, over 250 m 0, median snap 7.6 m
+[data] Washington 2025: raw rows 4016912, duplicate ride_ids 0, Part A trips Apr-Sep 1699652, stations 828, no position 3, over 250 m 0, median snap 7.7 m
+[data] Boston 2024: raw rows 2939284, duplicate ride_ids 141, Part A trips Apr-Sep 1943051, stations 508, no position 0, over 250 m 0, median snap 6.3 m
+[data] Boston 2025: raw rows 2967686, duplicate ride_ids 0, Part A trips Apr-Sep 1970365, stations 589, no position 0, over 250 m 0, median snap 6.6 m
+[data] San Francisco 2024: raw rows 1844654, duplicate ride_ids 44, Part A trips Apr-Sep 1211712, stations 573, no position 25, over 250 m 0, median snap 7.4 m
+[data] San Francisco 2025: raw rows 2385956, duplicate ride_ids 0, Part A trips Apr-Sep 1666155, stations 603, no position 26, over 250 m 0, median snap 7.5 m
+[data] NY literal ids 2024: raw rows 26458969, duplicate ride_ids 0, Part A trips Apr-Sep 20267206, stations 2359, no position 84, over 250 m 3, median snap 5.3 m
+[data] NY literal ids 2025: raw rows 28206527, duplicate ride_ids 0, Part A trips Apr-Sep 22163104, stations 2353, no position 84, over 250 m 4, median snap 5.3 m
+
+=== PART A ===
+New York 2024: routes meeting the 3-trip rule 108457, no distance 6, under 0.5 km 6648, 8 km or more 196
+New York 2025: routes meeting the 3-trip rule 110624, no distance 5, under 0.5 km 6929, 8 km or more 126
+Jersey City 2024: routes meeting the 3-trip rule 2190, no distance 1, under 0.5 km 187, 8 km or more 0
+Jersey City 2025: routes meeting the 3-trip rule 2211, no distance 1, under 0.5 km 179, 8 km or more 0
+Washington 2024: routes meeting the 3-trip rule 8787, no distance 0, under 0.5 km 339, 8 km or more 4
+Washington 2025: routes meeting the 3-trip rule 10030, no distance 0, under 0.5 km 369, 8 km or more 1
+Boston 2024: routes meeting the 3-trip rule 9717, no distance 0, under 0.5 km 225, 8 km or more 6
+Boston 2025: routes meeting the 3-trip rule 10583, no distance 0, under 0.5 km 295, 8 km or more 0
+San Francisco 2024: routes meeting the 3-trip rule 5399, no distance 0, under 0.5 km 448, 8 km or more 0
+San Francisco 2025: routes meeting the 3-trip rule 7433, no distance 0, under 0.5 km 563, 8 km or more 0
+NY literal ids 2024: routes meeting the 3-trip rule 108045, no distance 6, under 0.5 km 6726, 8 km or more 194
+NY literal ids 2025: routes meeting the 3-trip rule 110628, no distance 8, under 0.5 km 7000, 8 km or more 124
+
+Band [0.5, 1.5) km
+  New York       routes  39486 /  42023  c2024  -0.1389%  c2025   1.9032%  d   2.0450%  boot se of d (log pts) 0.1296
+  Jersey City    routes   1001 /   1045  c2024  -0.3583%  c2025   0.2563%  d   0.6168%  boot se of d (log pts) 0.7654
+  Washington     routes   3463 /   4051  c2024  -1.4327%  c2025  -2.1632%  d  -0.7411%  boot se of d (log pts) 0.5582
+  Boston         routes   2894 /   3478  c2024   1.0471%  c2025   1.6479%  d   0.5946%  boot se of d (log pts) 0.6927
+  San Francisco  routes   2642 /   3504  c2024   1.0173%  c2025   0.1107%  d  -0.8975%  boot se of d (log pts) 0.5914
+  NY literal ids routes  39797 /  42394  c2024  -0.1292%  c2025   1.9060%  d   2.0378%  boot se of d (log pts) 0.1247
+  control weights Jersey City 0.1731, Washington 0.3255, Boston 0.2114, San Francisco 0.2900; weighted control d -0.2714%
+  EFFECT New York 2.3227%  (bootstrap 95% interval 1.582 to 3.072)
+  check, New York ids as written: effect 2.3156%
+
+Band [1.5, 3) km
+  New York       routes  45371 /  45871  c2024  -0.1821%  c2025   2.5190%  d   2.7061%  boot se of d (log pts) 0.1147
+  Jersey City    routes    873 /    881  c2024  -0.0200%  c2025   0.7034%  d   0.7236%  boot se of d (log pts) 0.8256
+  Washington     routes   4203 /   4802  c2024  -1.4089%  c2025  -1.2880%  d   0.1226%  boot se of d (log pts) 0.4228
+  Boston         routes   4484 /   4887  c2024   0.8949%  c2025  -0.5221%  d  -1.4044%  boot se of d (log pts) 0.4273
+  San Francisco  routes   1796 /   2651  c2024   1.1066%  c2025   0.7698%  d  -0.3331%  boot se of d (log pts) 0.5588
+  NY literal ids routes  45009 /  45683  c2024  -0.1702%  c2025   2.5181%  d   2.6929%  boot se of d (log pts) 0.1150
+  control weights Jersey City 0.0932, Washington 0.3555, Boston 0.3479, San Francisco 0.2035; weighted control d -0.4481%
+  EFFECT New York 3.1684%  (bootstrap 95% interval 2.607 to 3.762)
+  check, New York ids as written: effect 3.1551%
+
+Band [3, 8) km
+  New York       routes  16750 /  15670  c2024  -0.2661%  c2025   3.9660%  d   4.2434%  boot se of d (log pts) 0.1978
+  Jersey City    routes    128 /    105  c2024  -0.5439%  c2025   0.7540%  d   1.3049%  boot se of d (log pts) 3.0251
+  Washington     routes    778 /    807  c2024  -1.0619%  c2025  -0.1886%  d   0.8826%  boot se of d (log pts) 1.0149
+  Boston         routes   2108 /   1923  c2024  -0.1977%  c2025   0.5822%  d   0.7815%  boot se of d (log pts) 0.6452
+  San Francisco  routes    513 /    715  c2024   0.4122%  c2025   0.1899%  d  -0.2214%  boot se of d (log pts) 0.9828
+  NY literal ids routes  16313 /  15419  c2024  -0.2730%  c2025   3.9842%  d   4.2689%  boot se of d (log pts) 0.2027
+  control weights Jersey City 0.0242, Washington 0.2149, Boston 0.5318, San Francisco 0.2291; weighted control d 0.5851%
+  EFFECT New York 3.6370%  (bootstrap 95% interval 2.628 to 4.630)
+  check, New York ids as written: effect 3.6624%
+
+=== PART B ===
+2024 before: above 24 km/h 0.8184%  of 2473600 trips; median speed 16.018 km/h
+2024 after : above 24 km/h 0.8521%  of 2745365 trips; median speed 16.097 km/h
+2025 before: above 24 km/h 0.9616%  of 2799734 trips; median speed 16.244 km/h
+2025 after : above 24 km/h 0.1136%  of 3201074 trips; median speed 15.616 km/h
+
+=== PART C ===
+2024: weekday dates [50, 50]; electric per weekday before 71305.26, after 77643.68, growth 8.8891%; electric share before 63.2641%, after 64.6138%; classic per weekday 41405.22, 42522.16
+2025: weekday dates [50, 50]; electric per weekday before 82477.64, after 90623.66, growth 9.8766%; electric share before 68.4794%, after 69.2984%; classic per weekday 37963.88, 40149.36
+
+=== PART D ===
+raw rows read 55311392, duplicate ride_ids 512; stations 2408, no position 86, over 250 m 5
+trips 31731735, with no distance 3887, 8 km or more 830173
+TOTAL hours 175701.80
+  0.5-1.5 km: 19479.40 hours, 9964500 trips, of them members 8440649
+  1.5-3 km: 50556.18 hours, 11084538 trips, of them members 8940079
+  3 km and more: 105666.22 hours, 9783617 trips, of them members 7847885
+  under 0.5 km: 0.00 hours, 895193 trips, of them members 774689
+  no distance: 0.00 hours, 3887 trips, of them members 2828
+  of 3 km and more, trips of 8 km or more: 16652.16 hours
+members' hours 152439.60; members' trips 26006130; seconds per member trip 21.1020
+  over members' trips of 0.5 km or more only (25228613): 21.7524 s
+casual hours (halved) 23262.20; casual trips 5725605
+hours before 24 October 2025: 75198.72
+trips by month: 2025-07 3426644, 2025-08 3480365, 2025-09 3618848, 2025-10 3267957, 2025-11 2410629, 2025-12 1491151, 2026-01 1291532, 2026-02 867369, 2026-03 2066636, 2026-04 2725202, 2026-05 3303493, 2026-06 3781909

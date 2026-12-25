@@ -175,6 +175,27 @@ minute.
 The tests do not cover `placebo_years.py`, `tenweek_variants.py`, `stations.py`, `switching.py`, `exposure.py`,
 `speeds.py`, `weekly.py` or the event study of `feasibility.py`.
 
+## Separate recomputation
+
+The folder `replication` holds a second program that computes the main estimates from the raw files. A Claude agent wrote
+it in December 2026 from a written description of the method, and it was told not to open the other programs of this
+repository. Since then only its introduction and its folder settings have changed, so that it reads the folders of
+`config.py`.
+
+    python replication/replicate.py
+    python replication/min_trips_check.py > outputs/min-trips-results.txt
+    python replication/typical_times.py > outputs/typical-times-results.txt
+
+| Program | What it does | Results of the paper's run |
+|---|---|---|
+| `replicate.py` | computes the effects, the shares of fast trips, the weekday trips and the added rider-hours | `replication/results/replication-results.txt` |
+| `min_trips_check.py` | repeats the estimate with a minimum of 1, 2, 3, 5 and 10 trips of each type in each period on a route | `replication/results/min-trips-results.txt` |
+| `typical_times.py` | gives the typical times of electric and classic trips in New York by distance band | `replication/results/typical-times-results.txt` |
+
+Run `replicate.py` first, because the other two read the working data that it leaves in `WORK/replication`, about 9 GB.
+It takes about 25 minutes. These programs are not part of `run_all.sh`. `replicate.py` differs from the main programs in small choices, which its first
+lines list, so its results are close to those of the paper but not the same.
+
 ## Where each number is
 
 | Number in the paper or the supplement | File in `OUT` | Where in the file |
@@ -200,6 +221,9 @@ The tests do not cover `placebo_years.py`, `tenweek_variants.py`, `stations.py`,
 | The weekly gap and the weekly share of fast trips, by system | `weekly-results.txt` | every line |
 | The placebo years, and the shares of fast trips of 2021 to 2023 | `placebo-years.csv` | one row a system-year |
 | The monthly count of electric trips | `exposure-results.txt` | every line |
+| The effects of the separate recomputation | `replication-results.txt` | Part A |
+| The effects with other minimums of trips on a route | `min-trips-results.txt` | every line |
+| The typical times of electric and classic trips | `typical-times-results.txt` | every line |
 | The check with one-way streets ridden in their legal direction | the files of a run with `FINDINGS_ONEWAY=1` | as in the main run |
 | The effect with straight-line distances | `tenweek-effects.csv`, from a run of `control_cities.py`, `placebo_years.py` and `tenweek_design.py` with `FINDINGS_DISTANCE=straight`; it gives 2.41, 3.11 and 4.15 percent, as the first version did | |
 

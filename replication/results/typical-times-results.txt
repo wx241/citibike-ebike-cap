@@ -1,0 +1,6 @@
+2025 500 1500 spring classic 5.50 electric 4.31 ratio 0.784 | summer classic 5.61 electric 4.49 ratio 0.799 mean km 0.99
+2025 1500 3000 spring classic 11.00 electric 8.26 ratio 0.752 | summer classic 11.16 electric 8.60 ratio 0.771 mean km 2.05
+2025 3000 8000 spring classic 19.65 electric 14.43 ratio 0.735 | summer classic 19.72 electric 15.06 ratio 0.764 mean km 3.94
+2024 500 1500 spring classic 5.60 electric 4.47 ratio 0.797 | summer classic 5.64 electric 4.49 ratio 0.796 mean km 1.00
+2024 1500 3000 spring classic 11.17 electric 8.49 ratio 0.760 | summer classic 11.19 electric 8.49 ratio 0.759 mean km 2.06
+2024 3000 8000 spring classic 19.84 electric 14.77 ratio 0.744 | summer classic 19.78 electric 14.68 ratio 0.742 mean km 3.96
